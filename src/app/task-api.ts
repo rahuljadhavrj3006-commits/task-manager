@@ -13,6 +13,10 @@ export class TaskApi {
     return this.http.get<Task[]>(this.baseUrl);
   }
 
+  getById(id: string): Observable<Task> {
+    return this.http.get<Task>(`${this.baseUrl}/${id}`);
+  }
+
   create(task: Omit<Task, 'id'>): Observable<Task> {
     return this.http.post<Task>(this.baseUrl, task);
   }

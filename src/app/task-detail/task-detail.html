@@ -1,0 +1,12 @@
+<p><a routerLink="/tasks">Back to tasks</a></p>
+<h2>{{ task().title | titlecase }}</h2>
+<dl>
+  <dt>Status</dt>
+  <dd>{{ task().done ? 'Done' : 'Open' }}</dd>
+  <dt>Priority</dt>
+  <dd>{{ task().priority | priorityLabel }}</dd>
+  <dt>Due</dt>
+  <dd>{{ task().dueDate | date:'fullDate' }}</dd>
+  <dt>ID</dt>
+  <dd>{{ task().id }}</dd>
+</dl>

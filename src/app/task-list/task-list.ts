@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 import { Highlight } from '../highlight';
 import { PriorityLabelPipe } from '../priority-label-pipe';
@@ -8,9 +9,11 @@ import { TaskForm } from '../task-form/task-form';
 import { TaskStats } from '../task-stats/task-stats';
 import { TaskStore } from '../task-store';
 
+type Filter = 'all' | 'open' | 'done';
+
 @Component({
   selector: 'app-task-list',
-  imports: [Highlight, PriorityLabelPipe, TaskCard, TaskForm, TaskStats],
+  imports: [RouterLink, Highlight, PriorityLabelPipe, TaskCard, TaskForm, TaskStats],
   templateUrl: './task-list.html',
   styleUrl: './task-list.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -18,7 +21,12 @@ import { TaskStore } from '../task-store';
 export class TaskList {
   protected readonly store = inject(TaskStore);
 
-  filter = signal<'all' | 'open' | 'done'>('all');
+  filter = input<string>();
+  activeFilter = computed<Filter>(() => {
+    const f = this.filter();
+    return f === 'open' || f === 'done' ? f : 'all';
+  });
+
   searching = signal(false);
   searchError = signal('');
 
@@ -49,7 +57,7 @@ export class TaskList {
   );
 
   visibleTasks = computed(() => {
-    const f = this.filter();
+    const f = this.activeFilter();
     const ids = this.matchIds();
     return this.store.tasks().filter(t =>
       (f === 'all' ? true : f === 'done' ? t.done : !t.done) &&

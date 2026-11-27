@@ -1,5 +1,5 @@
 <span [class.done]="task().done">
-  {{ index() }}. {{ task().title | titlecase }}
+  {{ index() }}. <a [routerLink]="['/tasks', task().id]">{{ task().title | titlecase }}</a>
   <ng-content />
   due {{ task().dueDate | date:'mediumDate' }}
 </span>

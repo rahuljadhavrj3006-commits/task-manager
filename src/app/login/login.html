@@ -1,0 +1,7 @@
+<h2>Log in</h2>
+<p>Demo login: any name works. Real authentication comes in Session 12.</p>
+<input #nameBox placeholder="Your name" (keyup.enter)="login(nameBox.value)" />
+<button (click)="login(nameBox.value)">Log in</button>
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}

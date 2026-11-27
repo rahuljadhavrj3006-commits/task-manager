@@ -20,6 +20,13 @@
       "done": false,
       "priority": "low",
       "dueDate": "2026-11-15"
+    },
+    {
+      "title": "study",
+      "done": false,
+      "priority": "medium",
+      "dueDate": "2026-11-27",
+      "id": "gdI5SUY-OqA"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

@@ -23,14 +23,14 @@
     }
   </div>
 
-  <div>
-    <button (click)="filter.set('all')">All</button>
-    <button (click)="filter.set('open')">Open</button>
-    <button (click)="filter.set('done')">Done</button>
-  </div>
+  <nav>
+    <a routerLink="/tasks" [queryParams]="{ filter: 'all' }" [class.active]="activeFilter() === 'all'">All</a> |
+    <a routerLink="/tasks" [queryParams]="{ filter: 'open' }" [class.active]="activeFilter() === 'open'">Open</a> |
+    <a routerLink="/tasks" [queryParams]="{ filter: 'done' }" [class.active]="activeFilter() === 'done'">Done</a>
+  </nav>
 
   @let count = visibleTasks().length;
-  <p>Showing {{ count }} of {{ store.total() }} tasks ({{ filter() }})</p>
+  <p>Showing {{ count }} of {{ store.total() }} tasks ({{ activeFilter() }})</p>
 
   <ul>
     @for (task of visibleTasks(); track task.id; let i = $index) {
