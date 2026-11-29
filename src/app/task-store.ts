@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, finalize, map } from 'rxjs';
-import { Task } from './task';
+import { Observable, finalize, map, tap  } from 'rxjs';
+import { NewTask,Task } from './task';
 import { TaskApi } from './task-api';
 
 @Injectable({ providedIn: 'root' })
@@ -34,12 +34,19 @@ export class TaskStore {
       });
   }
 
-  add(title: string) {
-    const today = new Date().toISOString().slice(0, 10);
-    this.api.create({ title, done: false, priority: 'medium', dueDate: today }).subscribe({
+ add(input: NewTask) {
+    this.api.create({ ...input, done: false }).subscribe({
       next: created => this._tasks.update(list => [...list, created]),
       error: (err: Error) => this._error.set(err.message)
     });
+  }
+
+  update(id: string, changes: Partial<Task>): Observable<Task> {
+    return this.api.update(id, changes).pipe(
+      tap(updated =>
+        this._tasks.update(list => list.map(t => (t.id === id ? updated : t)))
+      )
+    );
   }
 
   toggle(id: string) {

@@ -2,9 +2,9 @@
   "tasks": [
     {
       "id": "1",
-      "title": "revise components",
+      "title": "forward components",
       "done": false,
-      "priority": "high",
+      "priority": "medium",
       "dueDate": "2026-11-12"
     },
     {
@@ -22,7 +22,7 @@
       "dueDate": "2026-11-15"
     },
     {
-      "title": "study",
+      "title": "studing",
       "done": false,
       "priority": "medium",
       "dueDate": "2026-11-27",

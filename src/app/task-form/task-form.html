@@ -1,2 +1,51 @@
-<input #titleInput type="text" placeholder="New task" />
-<button (click) ="submit()">Add</button>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="field">
+    <label>
+      Title
+      <input formControlName="title" placeholder="What needs doing?" />
+    </label>
+    @if (titleStatus() === 'PENDING') {
+      <span> Checking...</span>
+    }
+    @if (title.touched && titleStatus() === 'INVALID') {
+      <span class="error">
+        @if (title.hasError('required')) {
+          Title is required.
+        } @else if (title.hasError('blank')) {
+          Title cannot be only spaces.
+        } @else if (title.hasError('minlength')) {
+          Use at least 3 characters.
+        } @else if (title.hasError('duplicate')) {
+          A task with this title already exists.
+        }
+      </span>
+    }
+  </div>
+
+  <div class="field">
+    <label>
+      Priority
+      <select formControlName="priority">
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </label>
+
+    <label>
+      Due date
+      <input type="date" formControlName="dueDate" />
+    </label>
+    @if (dueDate.touched && dueDate.invalid) {
+      <span class="error">
+        @if (dueDate.hasError('required')) {
+          Pick a due date.
+        } @else if (dueDate.hasError('pastDate')) {
+          The due date cannot be in the past.
+        }
+      </span>
+    }
+  </div>
+
+  <button type="submit">Add task</button>
+</form>

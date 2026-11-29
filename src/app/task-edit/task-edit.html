@@ -1,0 +1,58 @@
+<p><a [routerLink]="['/tasks', taskId]">Cancel</a></p>
+<h2>Edit task</h2>
+
+<form [formRoot]="editForm" novalidate>
+  <div class="field">
+    <label>
+      Title
+      <input [formField]="editForm.title" />
+    </label>
+    @if (editForm.title().touched() && editForm.title().invalid()) {
+      @for (error of editForm.title().errors(); track error) {
+        <span class="error">{{ error.message }}</span>
+      }
+    }
+  </div>
+
+  <div class="field">
+    <label>
+      Priority
+      <select [formField]="editForm.priority">
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="field">
+    <label>
+      Due date
+      <input type="date" [formField]="editForm.dueDate" />
+    </label>
+    @if (editForm.dueDate().touched() && editForm.dueDate().invalid()) {
+      @for (error of editForm.dueDate().errors(); track error) {
+        <span class="error">{{ error.message }}</span>
+      }
+    }
+  </div>
+
+  <div class="field">
+    <label>
+      <input type="checkbox" [formField]="editForm.done" />
+      Done
+    </label>
+  </div>
+
+  @for (error of editForm().errors(); track error) {
+    <p class="error">{{ error.message }}</p>
+  }
+
+  <button type="submit" [disabled]="editForm().submitting()">
+    @if (editForm().submitting()) {
+      Saving...
+    } @else {
+      Save
+    }
+  </button>
+</form>

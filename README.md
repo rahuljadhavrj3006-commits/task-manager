@@ -8,12 +8,17 @@ A task manager built step by step to relearn Angular from the basics to a profes
 
 ## Features so far
 
-- Add, complete, reopen and delete tasks, saved through a REST API
-- Filter by status (all, open, done) and debounced server-side search
+- Add, complete, reopen, edit and delete tasks, saved through a REST API
+- Separate pages for the task list, task details, editing, login, about and not found
+- Demo login with a route guard that sends you back where you were after logging in
+- Filter by status (all, open, done) kept in the URL, and debounced server-side search
+- Add form with validation: required, minimum length, no blank titles, no past dates, and an async duplicate-title check
+- Edit page built with Signal Forms, with a warning before leaving unsaved changes
 - Live stats: totals, percent done, high-priority count and a progress bar
 - Loading state, readable error messages, automatic retry and a Retry button
 - Optimistic updates with rollback when the server call fails
 - Logging and error interceptors, a dev-server proxy and environment files
+- Lazy-loaded pages for task details, editing and about
 
 ## Tech stack
 
@@ -24,6 +29,8 @@ A task manager built step by step to relearn Angular from the basics to a profes
 | State | Signals (`signal`, `computed`, `effect`) in a root service |
 | Async | RxJS operators and `toSignal` |
 | HTTP | `HttpClient` with functional interceptors |
+| Routing | Angular Router with guards, a resolver, lazy loading and component input binding |
+| Forms | Typed Reactive Forms and Signal Forms |
 | Mock backend | json-server (v1) serving `db.json` |
 | Tooling | Angular CLI 22.2.6, Node.js 24.19.0, npm |
 
@@ -47,12 +54,16 @@ npx json-server db.json --port 3000
 ng serve
 ```
 
-Open `http://localhost:4200`. The app calls `/api/tasks`, and the dev server proxy (`proxy.conf.json`) forwards those calls to json-server, so there are no CORS problems in development.
+Open `http://localhost:4200` and log in with any name (the login is a demo until Session 12). The app calls `/api/tasks`, and the dev server proxy (`proxy.conf.json`) forwards those calls to json-server, so there are no CORS problems in development.
 
 ## Architecture
 
 ```text
-TaskList (component)      shows tasks, filter and search
+App shell (Header + router-outlet)
+   │
+Router                    routes, authGuard, taskResolver, unsavedChangesGuard
+   │
+Pages                     TaskList, TaskDetail, TaskEdit, Login, About, NotFound
    │
 TaskStore (service)       state in signals, loading, errors, optimistic updates
    │
@@ -80,22 +91,32 @@ task-manager/
     │   ├── environment.ts               production settings
     │   └── environment.development.ts   development settings (apiUrl: /api)
     └── app/
-        ├── app.ts, app.html             root component
+        ├── app.ts, app.html             app shell: header and router outlet
         ├── app.config.ts                providers: router, HttpClient, interceptors
-        ├── app.routes.ts                routes (Session 9)
-        ├── task.ts                      Task interface
+        ├── app.routes.ts                route table
+        ├── task.ts                      Task, Priority and NewTask types
         ├── api-url.ts                   API_URL injection token
         ├── task-api.ts                  HTTP calls
         ├── task-store.ts                state and business rules
+        ├── auth.ts                      demo login state
+        ├── auth-guard.ts                protects /tasks
+        ├── task-resolver.ts             loads a task before its page
+        ├── unsaved-changes-guard.ts     canDeactivate guard
+        ├── task-validators.ts           custom and async validators
         ├── logging-interceptor.ts
         ├── error-interceptor.ts
         ├── highlight.ts                 custom attribute directive
         ├── priority-label-pipe.ts       custom pipe
-        ├── header/                      app header with open count
+        ├── header/                      navigation, user and open count
+        ├── login/                       login page
         ├── task-list/                   list, filter, search (smart component)
         ├── task-card/                   one task (presentational)
-        ├── task-form/                   add-task form
-        └── task-stats/                  totals, progress bar, clock
+        ├── task-form/                   add-task form (Reactive Forms)
+        ├── task-stats/                  totals, progress bar, clock
+        ├── task-detail/                 task details page (lazy)
+        ├── task-edit/                   edit page (Signal Forms, lazy)
+        ├── about/                       about page (lazy)
+        └── not-found/                   404 page
 ```
 
 ## Learning log
@@ -110,8 +131,8 @@ task-manager/
 | 6 | Services and dependency injection | Done |
 | 7 | Async programming and RxJS | Done |
 | 8 | HTTP and API calls | Done |
-| 9 | Routing | Planned |
-| 10 | Forms | Planned |
+| 9 | Routing | Done |
+| 10 | Forms | Done |
 | 11 | State management | Planned |
 | 12 | Authentication and security | Planned |
 | 13 | Performance and advanced topics | Planned |
@@ -215,11 +236,43 @@ task-manager/
 
 **Key files:** `task-api.ts`, `task-store.ts`, `api-url.ts`, `logging-interceptor.ts`, `error-interceptor.ts`, `app.config.ts`, `proxy.conf.json`, `db.json`, `environments/`
 
+### Session 9: Routing
+
+**Built:** separate pages for the task list, task details, login, about and not found; the list filter in the URL; a demo login with a route guard; a resolver for task details; two lazily loaded pages.
+
+**Learned:**
+- `provideRouter`, the routes table, `router-outlet`, `routerLink`, `routerLinkActive`, redirects and the `**` wildcard
+- Route parameters, query parameters and `withComponentInputBinding()` vs `ActivatedRoute` (snapshot vs observable)
+- Child routes, `loadComponent` lazy loading and preloading
+- Functional guards (`canActivate`, `canActivateChild`, `canDeactivate`, `canMatch`) returning `UrlTree` redirects
+- Resolvers with a `RedirectCommand` to `/not-found` for missing data
+- Router events and the server fallback to `index.html` needed when deploying an SPA
+- Validating `returnUrl` to prevent open redirects
+- The experiments: lazy chunks downloading on first visit, the guard returning you to a deep link after login, and a bad task ID redirected to not-found by the resolver
+
+**Key files:** `app.routes.ts`, `auth.ts`, `auth-guard.ts`, `task-resolver.ts`, `app.ts`, `app.html`, `header/`, `login/`, `task-list/`, `task-card/`, `task-detail/`, `about/`, `not-found/`
+
+### Session 10: Forms
+
+**Built:** an Add form with title, priority and due date using typed Reactive Forms, custom and async validators; an Edit page using Signal Forms with server-error handling; a guard that warns before leaving unsaved changes.
+
+**Learned:**
+- Template-driven vs Reactive vs Signal Forms, and when each fits
+- `FormControl`, `FormGroup`, `FormArray`, `NonNullableFormBuilder`, typed forms, `value` vs `getRawValue()`
+- Control state: status, touched, dirty, pristine, errors
+- Custom sync validators, async validators with a debounce, and why async runs only after sync passes
+- Signal Forms: `form()`, schema validation, `[formField]`, `[formRoot]` submission, `submitting()`, server errors
+- Bridging Reactive Forms to signals with `toSignal(statusChanges)` in a zoneless app
+- `ControlValueAccessor` for custom controls, and a `canDeactivate` guard for unsaved changes
+- The experiments: in-flight duplicate checks cancelled on a slow network, the guard asking only when the form is dirty, and a failed save keeping the user's changes with no retry for writes
+
+**Key files:** `task.ts`, `task-validators.ts`, `task-store.ts`, `task-form/`, `task-edit/`, `unsaved-changes-guard.ts`, `app.routes.ts`, `task-detail/`
+
 ## Updating this README after each session
 
 1. In the **Learning log** table, change the session's status from Planned to Done.
-2. Add a `### Session N: Topic` section with **Built**, **Learned** and **Key files**, in the same format as the sessions above.
-3. Update **Features so far**, **Project structure** and **Architecture** if the session changed them.
+2. Add a `### Session N: Topic` section with **Built**, **Learned** and **Key files**, after the previous session and before this section.
+3. Update **Features so far**, **Tech stack**, **Project structure** and **Architecture** if the session changed them.
 4. Commit it with the session's code:
 
 ```bash

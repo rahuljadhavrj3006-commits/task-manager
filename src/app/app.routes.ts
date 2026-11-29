@@ -4,6 +4,7 @@ import { Login } from './login/login';
 import { NotFound } from './not-found/not-found';
 import { TaskList } from './task-list/task-list';
 import { taskResolver } from './task-resolver';
+import { unsavedChangesGuard } from './unsaved-changes-guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'tasks', pathMatch: 'full' },
@@ -13,6 +14,13 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', component: TaskList, title: 'Tasks | Task Manager' },
+      {
+        path: ':id/edit',
+        loadComponent: () => import('./task-edit/task-edit').then(m => m.TaskEdit),
+        resolve: { task: taskResolver },
+        canDeactivate: [unsavedChangesGuard],
+        title: 'Edit task | Task Manager'
+      },
       {
         path: ':id',
         loadComponent: () => import('./task-detail/task-detail').then(m => m.TaskDetail),
