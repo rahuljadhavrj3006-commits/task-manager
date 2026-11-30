@@ -1,16 +1,20 @@
 <header>
-  <h1>Task Manager</h1>
+  <a routerLink="/tasks" class="brand">Task Manager</a>
+
   <nav>
-    <a routerLink="/tasks" routerLinkActive="active">Tasks</a> |
-    <a routerLink="/about" routerLinkActive="active">About</a> |
-    @if (auth.user(); as user) {
-      <span>Signed in as {{ user }}</span>
-      <button (click)="logout()">Log out</button>
-    } @else {
-      <a routerLink="/login" routerLinkActive="active">Log in</a>
+    <a routerLink="/tasks" routerLinkActive="active">Tasks</a>
+    <a routerLink="/about" routerLinkActive="active">About</a>
+    @if (auth.isAdmin()) {
+      <a routerLink="/admin" routerLinkActive="active">Admin</a>
     }
   </nav>
-  @if (auth.isLoggedIn()) {
-    <p>{{ store.openCount() }} open of {{ store.total() }} tasks</p>
+
+  @if (auth.user(); as user) {
+    <span class="user">
+      {{ user }} <span class="role">{{ auth.role() }}</span> · {{ store.openCount() }} open
+    </span>
+    <button type="button" (click)="auth.logout()">Log out</button>
+  } @else {
+    <a routerLink="/login">Log in</a>
   }
 </header>

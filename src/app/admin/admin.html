@@ -1,0 +1,35 @@
+<section>
+  <h2>Admin</h2>
+
+  @let session = auth.session();
+  @if (session) {
+    <h3>Your token</h3>
+    <p>
+      Signed in as <strong>{{ session.claims.sub }}</strong>,
+      role <strong>{{ session.claims.role }}</strong>.
+      Issued {{ session.claims.iat * 1000 | date: 'mediumTime' }},
+      expires {{ session.claims.exp * 1000 | date: 'mediumTime' }}
+      (<strong>{{ secondsLeft() }} s</strong> left).
+    </p>
+    <p class="token">
+      <span class="header">{{ tokenParts()[0] }}</span>.<span class="payload">{{ tokenParts()[1] }}</span>.<span class="signature">{{ tokenParts()[2] }}</span>
+    </p>
+    <pre>{{ session.claims | json }}</pre>
+  }
+
+  <h3>Sanitization lab</h3>
+  <label for="untrusted">Untrusted HTML (edit me)</label>
+  <textarea id="untrusted" rows="6" [value]="untrustedHtml()" (input)="onHtmlInput($event)"></textarea>
+
+  <div class="columns">
+    <div>
+      <h4>Interpolation (text)</h4>
+      <div class="output">{{ untrustedHtml() }}</div>
+    </div>
+    <div>
+      <h4>[innerHTML] (sanitized)</h4>
+      <div class="output" [innerHTML]="untrustedHtml()"></div>
+    </div>
+    
+  </div>
+</section>

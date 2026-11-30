@@ -1,26 +1,40 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { MAX } from '@angular/forms/signals';
 import { catchError, retry, throwError, timer } from 'rxjs';
 
-export const errorInterceptor: HttpInterceptorFn = (req, next) =>
-  next(req).pipe(
+const MAX_RETRIES = 2;
+
+function isTransient(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
+}
+
+function toMessage(error: HttpErrorResponse): string {
+  if (error.status === 0 || error.status >= 500) {
+    return 'Cannot reach the task server. Are json-server and the gateway running?'; // CHANGED
+  }
+  if (error.status === 404) {
+    return 'That task no longer exists.';
+  }
+  const serverMessage = (error.error as { message?: unknown } | null)?.message; // NEW
+  if (typeof serverMessage === 'string') {                                      // NEW
+    return serverMessage; // e.g. "Wrong username or password", "Only admins can delete tasks"
+  }
+  return `Request failed (${error.status})`;
+}
+
+export const errorInterceptor: HttpInterceptorFn = (req, next) =>{
+  const request$ = req.method === 'GET'
+  ?next(req).pipe(
     retry({
-      count: req.method === 'GET' ? 2 : 0,
-      delay: (error: HttpErrorResponse, attempt) => {
-        const serverOrNetwork = error.status === 0 || error.status >= 500;
-        if (!serverOrNetwork) {
-          return throwError(() => error);
-        }
-        console.warn(`retry ${attempt} for ${req.method} ${req.urlWithParams}`);
-        return timer(attempt * 500);
-      }
+      count: MAX_RETRIES,
+      delay: (error, attempt) => (isTransient(error) ? timer(attempt * 500) : throwError(() => error)),
     }),
-    catchError((error: HttpErrorResponse) => {
-      const message =
-        error.status === 0 || error.status >= 500
-          ? 'Cannot reach the task server. Is json-server running?'
-          : error.status === 404
-            ? 'That task no longer exists.'
-            : `Request failed (${error.status}).`;
-      return throwError(() => new Error(message));
-    })
+  ): next(req);
+   
+  return request$.pipe(
+    catchError((error: unknown) =>
+      throwError(() => (error instanceof HttpErrorResponse ? new Error(toMessage(error)) : error)),
+    ),
   );
+};
+

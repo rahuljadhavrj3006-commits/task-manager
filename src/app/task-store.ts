@@ -1,9 +1,10 @@
-import { computed, inject } from '@angular/core';
+import { computed, effect, inject, untracked } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { EMPTY, Observable, catchError, map, pipe, switchMap, tap } from 'rxjs';
 import { NewTask, Task } from './task';
 import { TaskApi } from './task-api';
+import { Auth } from './auth'; // NEW
 
 interface TaskState {
   tasks: Task[];
@@ -89,12 +90,21 @@ export const TaskStore = signalStore(
 
     clearError() {
       patchState(store, { error: null });
+    },
+
+     reset(): void { // NEW
+      patchState(store, initialState);
     }
+
   })),
 
   withHooks({
-    onInit(store) {
-      store.load();
-    }
+    onInit(store) { // CHANGED: load when logged in, wipe when logged out
+      const auth = inject(Auth);
+      effect(() => {
+        const loggedIn = auth.isLoggedIn();
+        untracked(() => (loggedIn ? store.load() : store.reset()));
+      });
+    },
   })
 );

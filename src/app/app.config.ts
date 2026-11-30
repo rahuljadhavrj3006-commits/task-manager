@@ -9,12 +9,13 @@ import { provideStoreDevtools } from '@ngrx/store-devtools';
 import { preferencesFeature } from './preferences/preferences.feature';
 import * as preferencesEffects from './preferences/preferences.effects';
 import { provideEffects } from '@ngrx/effects';
+import { authInterceptor } from './interceptors/auth-interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([loggingInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([loggingInterceptor, errorInterceptor,authInterceptor])),
     provideStore(),
     provideState(preferencesFeature),
     provideEffects(preferencesEffects),

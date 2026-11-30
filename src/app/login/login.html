@@ -1,7 +1,37 @@
-<h2>Log in</h2>
-<p>Demo login: any name works. Real authentication comes in Session 12.</p>
-<input #nameBox placeholder="Your name" (keyup.enter)="login(nameBox.value)" />
-<button (click)="login(nameBox.value)">Log in</button>
-@if (error()) {
-  <p class="error">{{ error() }}</p>
-}
+<section class="login">
+  <h2>Log in</h2>
+
+  @if (reason() === 'expired') {
+    <p class="notice">Your session expired. Please log in again.</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Username
+      <input formControlName="username" autocomplete="username" />
+    </label>
+    @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+      <p class="error">Username is required.</p>
+    }
+
+    <label>
+      Password
+      <input type="password" formControlName="password" autocomplete="current-password" />
+    </label>
+    @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+      <p class="error">Password is required.</p>
+    }
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Logging in...' : 'Log in' }}
+    </button>
+  </form>
+
+  <p class="hint">
+    Demo users: <code>rahul / angular22</code> (admin) · <code>guest / guest123</code> (user)
+  </p>
+</section>
