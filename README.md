@@ -5,20 +5,24 @@ A task manager built step by step to relearn Angular from the basics to a profes
 ![Angular](https://img.shields.io/badge/Angular-22-DD0031?logo=angular)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript)
 ![Zoneless](https://img.shields.io/badge/change%20detection-zoneless-555)
+![NgRx](https://img.shields.io/badge/NgRx-SignalStore%20%2B%20Store-BA2BD2)
 
 ## Features so far
 
 - Add, complete, reopen, edit and delete tasks, saved through a REST API
-- Separate pages for the task list, task details, editing, login, about and not found
-- Demo login with a route guard that sends you back where you were after logging in
+- Separate pages for the task list, task details, editing, login, admin, about and not found
+- Real login with a signed JWT, automatic logout when the token expires, and a return to the page you were on
+- Roles: `admin` can delete tasks and open the Admin page; `user` cannot (enforced on the server, mirrored in the UI)
 - Filter by status (all, open, done) kept in the URL, and debounced server-side search
 - Add form with validation: required, minimum length, no blank titles, no past dates, and an async duplicate-title check
 - Edit page built with Signal Forms, with a warning before leaving unsaved changes
 - Live stats: totals, percent done, high-priority count and a progress bar
+- Preferences (show stats, ask before deleting) saved in the browser and visible in Redux DevTools
 - Loading state, readable error messages, automatic retry and a Retry button
 - Optimistic updates with rollback when the server call fails
-- Logging and error interceptors, a dev-server proxy and environment files
-- Lazy-loaded pages for task details, editing and about
+- Logging, error and auth interceptors, XSRF protection, a dev-server proxy and environment files
+- Admin page with a live token inspector and a sanitization (XSS) lab
+- Lazy-loaded pages for task details, editing, admin and about
 
 ## Tech stack
 
@@ -26,14 +30,14 @@ A task manager built step by step to relearn Angular from the basics to a profes
 | --- | --- |
 | Framework | Angular 22, standalone components, zoneless change detection |
 | Language | TypeScript |
-| State | Signals (`signal`, `computed`, `effect`) in a root service |
+| State | NgRx SignalStore for tasks, classic NgRx Store with effects for preferences, signals for auth |
 | Async | RxJS operators and `toSignal` |
-| HTTP | `HttpClient` with functional interceptors |
-| Routing | Angular Router with guards, a resolver, lazy loading and component input binding |
+| HTTP | `HttpClient` with functional interceptors (logging, error, auth) |
+| Routing | Angular Router with guards (`canActivate`, `canMatch`, `canDeactivate`), a resolver, lazy loading and component input binding |
 | Forms | Typed Reactive Forms and Signal Forms |
-| Mock backend | json-server (v1) serving `db.json` |
-| Tooling | Angular CLI 22.2.6, Node.js 24.19.0, npm |
-| State | NgRx SignalStore for tasks, classic NgRx Store with effects for preferences |
+| Security | JWT (HS256) issued by a Node API gateway, Bearer auth interceptor, role-based `canMatch`, Angular XSRF, built-in sanitization |
+| Mock backend | json-server (v1) serving `db.json`, behind `server/api-gateway.mjs` |
+| Tooling | Angular CLI 22.2.6, Node.js 24.19.0, npm, Redux DevTools |
 
 ## Getting started
 
@@ -45,46 +49,60 @@ cd task-manager
 npm install
 ```
 
-The app needs two terminals.
+The app needs three terminals, all run from the project root.
 
 ```bash
 # Terminal 1: the mock REST API on http://localhost:3000
 npx json-server db.json --port 3000
 
-# Terminal 2: the Angular app on http://localhost:4200
+# Terminal 2: the API gateway on http://localhost:3001 (JWT, CSRF and role checks)
+node server/api-gateway.mjs        # add a number to set the token lifetime in seconds, e.g. 30
+
+# Terminal 3: the Angular app on http://localhost:4200
 ng serve
 ```
 
-Open `http://localhost:4200` and log in with any name (the login is a demo until Session 12). The app calls `/api/tasks`, and the dev server proxy (`proxy.conf.json`) forwards those calls to json-server, so there are no CORS problems in development.
+Open `http://localhost:4200` and log in with a demo user:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `rahul` | `angular22` | admin |
+| `guest` | `guest123` | user |
+
+The app calls `/api/...`, and the dev server proxy (`proxy.conf.json`) forwards those calls to the gateway, which checks the token and forwards allowed requests to json-server. Because the browser only talks to `localhost:4200`, there are no CORS problems in development.
 
 ## Architecture
 
 ```text
 App shell (Header + router-outlet)
    │
-Router                    routes, authGuard, taskResolver, unsavedChangesGuard
+Router                    authGuard, roleGuard (canMatch), taskResolver, unsavedChangesGuard
    │
-Pages                     TaskList, TaskDetail, TaskEdit, Login, About, NotFound
+Pages                     TaskList, TaskDetail, TaskEdit, Login, Admin, About, NotFound
    │
-TaskStore (service)       state in signals, loading, errors, optimistic updates
+State                     TaskStore (NgRx SignalStore) · preferences (NgRx Store + effects) · Auth (signals)
    │
-TaskApi (service)         the only class that knows about HTTP
+TaskApi (service)         the only class that knows about task HTTP calls
    │
-Interceptors              logging (timing, header) → error (retry, messages)
+Interceptors              logging (timing, header) → error (retry, messages) → auth (Bearer, 401 → logout)
    │
-Dev server proxy          /api/** → http://localhost:3000
+Dev server proxy          /api/** → http://localhost:3001
+   │
+API gateway               login + JWT, token check (401), XSRF check, roles (403)
    │
 json-server               reads and writes db.json
 ```
 
-Components stay thin. `TaskStore` owns the data and the rules, and `TaskApi` makes the HTTP calls. Swapping json-server for a real backend means changing `TaskApi` and the environment URL only.
+Components stay thin. `TaskStore` owns the task data and the rules, `TaskApi` makes the HTTP calls, and `Auth` owns the session. `TaskStore` loads when the user logs in and resets on logout. Browser-side checks (guards, hidden links) are for the user experience; the gateway is the security boundary. Swapping the gateway and json-server for a real backend (for example ASP.NET Core with `[Authorize]`) means changing the environment URL only.
 
 ## Project structure
 
 ```text
 task-manager/
 ├── db.json                      mock database for json-server
-├── proxy.conf.json              dev proxy: /api → port 3000
+├── proxy.conf.json              dev proxy: /api → gateway on port 3001
+├── server/
+│   └── api-gateway.mjs          issues and verifies JWTs, XSRF and role checks, forwards to json-server
 ├── angular.json
 ├── package.json
 └── src/
@@ -93,23 +111,29 @@ task-manager/
     │   └── environment.development.ts   development settings (apiUrl: /api)
     └── app/
         ├── app.ts, app.html             app shell: header and router outlet
-        ├── app.config.ts                providers: router, HttpClient, interceptors
+        ├── app.config.ts                providers: router, HttpClient, interceptors, NgRx
         ├── app.routes.ts                route table
         ├── task.ts                      Task, Priority and NewTask types
         ├── api-url.ts                   API_URL injection token
         ├── task-api.ts                  HTTP calls
-        ├── task-store.ts                state and business rules
-        ├── auth.ts                      demo login state
-        ├── auth-guard.ts                protects /tasks
+        ├── task-store.ts                NgRx SignalStore: task state and business rules
         ├── task-resolver.ts             loads a task before its page
         ├── unsaved-changes-guard.ts     canDeactivate guard
         ├── task-validators.ts           custom and async validators
-        ├── logging-interceptor.ts
-        ├── error-interceptor.ts
         ├── highlight.ts                 custom attribute directive
         ├── priority-label-pipe.ts       custom pipe
-        ├── header/                      navigation, user and open count
+        ├── auth/
+        │   ├── auth.ts                  session: login, token, roles, auto-logout
+        │   ├── auth-guard.ts            protects /tasks
+        │   └── role-guard.ts            canMatch guard factory: roleGuard('admin')
+        ├── interceptors/
+        │   ├── logging-interceptor.ts
+        │   ├── error-interceptor.ts
+        │   └── auth-interceptor.ts      adds Bearer token, logs out on 401
+        ├── preferences/                 NgRx actions, feature (reducer + selectors), effects
+        ├── header/                      navigation, user, role and open count
         ├── login/                       login page
+        ├── admin/                       admin page: token inspector, sanitization lab (lazy)
         ├── task-list/                   list, filter, search (smart component)
         ├── task-card/                   one task (presentational)
         ├── task-form/                   add-task form (Reactive Forms)
@@ -118,7 +142,6 @@ task-manager/
         ├── task-edit/                   edit page (Signal Forms, lazy)
         ├── about/                       about page (lazy)
         └── not-found/                   404 page
-        ├── preferences/                 NgRx actions, feature (reducer + selectors), effects
 ```
 
 ## Learning log
@@ -135,8 +158,8 @@ task-manager/
 | 8 | HTTP and API calls | Done |
 | 9 | Routing | Done |
 | 10 | Forms | Done |
-| 11 | State management | Planned |
-| 12 | Authentication and security | Planned |
+| 11 | State management | Done |
+| 12 | Authentication and security | Done |
 | 13 | Performance and advanced topics | Planned |
 | 14 | Testing and tooling | Planned |
 | 15 | Project completion | Planned |
@@ -236,7 +259,7 @@ task-manager/
 - CORS and the dev server proxy; environment files exposed through an `InjectionToken`
 - The experiment: with the server stopped, the proxy returned 502, two retries ran and one log line showed the total time
 
-**Key files:** `task-api.ts`, `task-store.ts`, `api-url.ts`, `logging-interceptor.ts`, `error-interceptor.ts`, `app.config.ts`, `proxy.conf.json`, `db.json`, `environments/`
+**Key files:** `task-api.ts`, `task-store.ts`, `api-url.ts`, `interceptors/logging-interceptor.ts`, `interceptors/error-interceptor.ts`, `app.config.ts`, `proxy.conf.json`, `db.json`, `environments/`
 
 ### Session 9: Routing
 
@@ -252,7 +275,7 @@ task-manager/
 - Validating `returnUrl` to prevent open redirects
 - The experiments: lazy chunks downloading on first visit, the guard returning you to a deep link after login, and a bad task ID redirected to not-found by the resolver
 
-**Key files:** `app.routes.ts`, `auth.ts`, `auth-guard.ts`, `task-resolver.ts`, `app.ts`, `app.html`, `header/`, `login/`, `task-list/`, `task-card/`, `task-detail/`, `about/`, `not-found/`
+**Key files:** `app.routes.ts`, `auth/auth.ts`, `auth/auth-guard.ts`, `task-resolver.ts`, `app.ts`, `app.html`, `header/`, `login/`, `task-list/`, `task-card/`, `task-detail/`, `about/`, `not-found/`
 
 ### Session 10: Forms
 
@@ -270,13 +293,6 @@ task-manager/
 
 **Key files:** `task.ts`, `task-validators.ts`, `task-store.ts`, `task-form/`, `task-edit/`, `unsaved-changes-guard.ts`, `app.routes.ts`, `task-detail/`
 
-## Updating this README after each session
-
-1. In the **Learning log** table, change the session's status from Planned to Done.
-2. Add a `### Session N: Topic` section with **Built**, **Learned** and **Key files**, after the previous session and before this section.
-3. Update **Features so far**, **Tech stack**, **Project structure** and **Architecture** if the session changed them.
-4. Commit it with the session's code:
-
 ### Session 11: State management
 
 **Built:** `TaskStore` rewritten as an NgRx SignalStore with the same public API, so no component changed; a preferences slice (show stats, ask before deleting) with classic NgRx actions, reducer, selectors and effects, saved to localStorage and visible in Redux DevTools.
@@ -290,6 +306,31 @@ task-manager/
 - The experiments: time-travel in Redux DevTools, a compile error when patching SignalStore state from outside, and a runtime error when a reducer mutates state
 
 **Key files:** `task-store.ts`, `preferences/preferences.actions.ts`, `preferences/preferences.feature.ts`, `preferences/preferences.effects.ts`, `app.config.ts`, `task-list/`
+
+### Session 12: Authentication and security
+
+**Built:** a dependency-free Node API gateway in front of json-server that issues and verifies JWTs, checks XSRF and enforces roles; a real login form; an auth interceptor; automatic logout on token expiry; a role-based `canMatch` guard; an Admin page with a token inspector and a sanitization lab.
+
+**Learned:**
+- Authentication vs authorization, and 401 (log out) vs 403 (stay logged in, show the message)
+- JWT structure: header, payload and signature; the payload is encoded, not encrypted, so the client decodes it for display only
+- Token storage trade-offs: memory, `sessionStorage`, `localStorage` and httpOnly cookies
+- An auth interceptor that adds the Bearer token only for our own API, registered last so it sees raw HTTP errors before `errorInterceptor` maps them
+- Proactive expiry with an `effect` timer, reactive expiry on 401, and `returnUrl` after logging in again
+- `canMatch` vs `canActivate`: non-admins fall through to Not Found instead of a cancelled navigation
+- How Angular prevents XSS (escaping and context-aware sanitization), why `bypassSecurityTrust*` is dangerous, and XSRF with the `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header
+- Clearing user data on logout: `TaskStore` loads when the user logs in and resets on logout
+- The experiments: a 30-second token logging the user out, a forged `role` claim rejected with 401 "Invalid signature", POST blocked with 403 when XSRF protection was switched off, an `onerror` alert after bypassing sanitization, and `canActivate` cancelling navigation where `canMatch` showed Not Found
+
+**Key files:** `server/api-gateway.mjs`, `proxy.conf.json`, `auth/auth.ts`, `auth/role-guard.ts`, `interceptors/auth-interceptor.ts`, `interceptors/error-interceptor.ts`, `task-store.ts`, `app.config.ts`, `app.routes.ts`, `login/`, `header/`, `admin/`
+
+## Updating this README after each session
+
+1. In the **Learning log** table, change the session's status from Planned to Done.
+2. Add a `### Session N: Topic` section with **Built**, **Learned** and **Key files**, after the previous session and before this section.
+3. Update **Features so far**, **Tech stack**, **Project structure** and **Architecture** if the session changed them.
+4. Commit it with the session's code:
+
 ```bash
 git add .
 git commit -m "Session N: topic"
