@@ -8,10 +8,23 @@
   </p>
 }
 
+<div class="prefs">
+  <label>
+    <input type="checkbox" [checked]="showStats()" (change)="toggleStats()" />
+    Show stats
+  </label>
+  <label>
+    <input type="checkbox" [checked]="confirmDelete()" (change)="toggleConfirmDelete()" />
+    Ask before deleting
+  </label>
+</div>
+
 @if (store.loading()) {
   <p>Loading tasks...</p>
 } @else {
-  <app-task-stats [tasks]="store.tasks()" />
+  @if (showStats()) {
+    <app-task-stats [tasks]="store.tasks()" />
+  }
 
   <div>
     <input #searchBox type="search" placeholder="Search tasks" (input)="onSearch(searchBox.value)" />
@@ -39,7 +52,7 @@
           [task]="task"
           [index]="i + 1"
           (toggled)="store.toggle($event)"
-          (removed)="store.remove($event)">
+          (removed)="remove($event)">
           <span [class.high]="task.priority === 'high'">[{{ task.priority | priorityLabel }}]</span>
         </app-task-card>
       </li>

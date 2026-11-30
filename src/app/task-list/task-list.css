@@ -2,3 +2,4 @@ li { padding: 4px; }
 .high { font-weight: bold; }
 .error { color: red; margin-left: 8px; }
 .active { font-weight: bold; }
+.prefs label { margin-right: 12px; }

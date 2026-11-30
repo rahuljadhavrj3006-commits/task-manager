@@ -33,6 +33,7 @@ A task manager built step by step to relearn Angular from the basics to a profes
 | Forms | Typed Reactive Forms and Signal Forms |
 | Mock backend | json-server (v1) serving `db.json` |
 | Tooling | Angular CLI 22.2.6, Node.js 24.19.0, npm |
+| State | NgRx SignalStore for tasks, classic NgRx Store with effects for preferences |
 
 ## Getting started
 
@@ -117,6 +118,7 @@ task-manager/
         ├── task-edit/                   edit page (Signal Forms, lazy)
         ├── about/                       about page (lazy)
         └── not-found/                   404 page
+        ├── preferences/                 NgRx actions, feature (reducer + selectors), effects
 ```
 
 ## Learning log
@@ -275,6 +277,19 @@ task-manager/
 3. Update **Features so far**, **Tech stack**, **Project structure** and **Architecture** if the session changed them.
 4. Commit it with the session's code:
 
+### Session 11: State management
+
+**Built:** `TaskStore` rewritten as an NgRx SignalStore with the same public API, so no component changed; a preferences slice (show stats, ask before deleting) with classic NgRx actions, reducer, selectors and effects, saved to localStorage and visible in Redux DevTools.
+
+**Learned:**
+- Choosing where state lives: component, URL, service, SignalStore or classic Store
+- Redux principles: single source of truth, read-only state, pure reducers
+- Classic NgRx: `createActionGroup`, `createReducer`, `createFeature` selectors, functional effects, `dispatch` and `selectSignal`
+- SignalStore: `withState`, `withComputed`, `withMethods`, `withHooks`, `patchState`, `rxMethod`, protected state
+- Effects run after reducers, side effects never go in reducers, and state is frozen in development to catch mutation
+- The experiments: time-travel in Redux DevTools, a compile error when patching SignalStore state from outside, and a runtime error when a reducer mutates state
+
+**Key files:** `task-store.ts`, `preferences/preferences.actions.ts`, `preferences/preferences.feature.ts`, `preferences/preferences.effects.ts`, `app.config.ts`, `task-list/`
 ```bash
 git add .
 git commit -m "Session N: topic"
